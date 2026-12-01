@@ -1,0 +1,39 @@
+# Datos descargados/procesados y artefactos de ejecución
+
+/tmp/
+*.log
+
+# Entornos y secretos locales
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+/build/
+/dist/
+
+# Herramientas de desarrollo y pruebas
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.pyright/
+.coverage
+.coverage.*
+/htmlcov/
+.marimo/
+.ipynb_checkpoints/
+
+# Editor y sistema operativo
+.DS_Store
+.idea/
+.vscode/
+
+# Base de datos del sink y manifiesto de cada corrida
+/data/*
+!/data/.gitkeep

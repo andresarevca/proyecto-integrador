@@ -1,0 +1,40 @@
+{
+  "topics": {
+    "alarmas.senales.v1": {
+      "mensajes_por_particion": {
+        "0": 260,
+        "1": 349,
+        "2": 171,
+        "3": 273,
+        "4": 264,
+        "5": 268
+      },
+      "total": 1585
+    },
+    "alarmas.ventanas.v1": {
+      "mensajes_por_particion": {
+        "0": 82,
+        "1": 68,
+        "2": 70,
+        "3": 74,
+        "4": 80,
+        "5": 80
+      },
+      "total": 454
+    },
+    "alarmas.senales.dlq.v1": {
+      "mensajes_por_particion": {
+        "0": 6
+      },
+      "total": 6
+    }
+  },
+  "groups": {
+    "runner-local-v1": {
+      "alarmas.senales.v1": 0
+    },
+    "materializador-sqlite-v1": {
+      "alarmas.ventanas.v1": 0
+    }
+  }
+}

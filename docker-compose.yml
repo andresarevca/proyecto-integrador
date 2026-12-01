@@ -1,0 +1,176 @@
+name: alarmas-streaming
+
+x-app-environment: &app-environment
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  KAFKA_RAW_TOPIC: alarmas.senales.v1
+  KAFKA_STATS_TOPIC: alarmas.ventanas.v1
+  KAFKA_DLQ_TOPIC: alarmas.senales.dlq.v1
+  BEAM_JOB_ENDPOINT: beam-job-server:8099
+  BEAM_PARALLELISM: "${BEAM_PARALLELISM:-2}"
+  WINDOW_SECONDS: "300"
+  ALLOWED_LATENESS_SECONDS: "120"
+  EARLY_FIRING_SECONDS: "10"
+  BURST_THRESHOLD: "3"
+  ALARMAS_ROOT: /app
+  SERVING_DB: /app/data/serving.db
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: Dockerfile
+  environment: *app-environment
+  volumes:
+    - ./data:/app/data
+    - ./evidencia:/app/evidencia
+    - ./samples:/app/samples:ro
+
+services:
+  kafka:
+    image: apache/kafka:4.1.1
+    ports:
+      - "29092:29092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: CONTROLLER://:9093,PLAINTEXT://:9092,PLAINTEXT_HOST://:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      # El replay acelera el tiempo de evento: puede ir hasta 1 día por
+      # delante del reloj del broker.
+      KAFKA_LOG_MESSAGE_TIMESTAMP_AFTER_MAX_MS: 86400000
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    mem_limit: 1200m
+
+  # Crea los tópicos con particiones, retención y compactación (idempotente).
+  kafka-init:
+    <<: *app
+    command: ["/app/.venv/bin/python", "-m", "alarmas_streaming.admin", "create"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: "no"
+
+  jobmanager:
+    platform: ${BEAM_PLATFORM:-linux/amd64}
+    build:
+      context: .
+      dockerfile: docker/flink/Dockerfile
+    command: jobmanager
+    ports:
+      - "8081:8081"
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: jobmanager
+        jobmanager.memory.process.size: 768m
+        parallelism.default: ${BEAM_PARALLELISM:-2}
+    volumes:
+      - beam-artifacts:/tmp/beam-artifact-staging
+    mem_limit: 900m
+
+  taskmanager:
+    platform: ${BEAM_PLATFORM:-linux/amd64}
+    build:
+      context: .
+      dockerfile: docker/flink/Dockerfile
+    command: taskmanager
+    depends_on:
+      - jobmanager
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: jobmanager
+        taskmanager.numberOfTaskSlots: 1
+        taskmanager.memory.process.size: 1536m
+        taskmanager.memory.task.off-heap.size: 384m
+        taskmanager.memory.managed.fraction: 0.1
+        taskmanager.memory.network.min: 64m
+        taskmanager.memory.network.max: 64m
+        parallelism.default: ${BEAM_PARALLELISM:-2}
+        taskmanager.load-balance.mode: SLOTS
+    volumes:
+      - beam-artifacts:/tmp/beam-artifact-staging
+    deploy:
+      replicas: 2
+    mem_limit: 2800m
+
+  beam-job-server:
+    platform: ${BEAM_PLATFORM:-linux/amd64}
+    image: apache/beam_flink1.19_job_server:2.74.0
+    command:
+      - --flink-master=jobmanager:8081
+      - --job-host=beam-job-server
+      - --flink-conf-dir=/flink-conf
+    volumes:
+      - ./docker/flink:/flink-conf:ro
+      - beam-artifacts:/tmp/beam-artifact-staging
+    ports:
+      - "8099:8099"
+    depends_on:
+      - jobmanager
+      - taskmanager
+    mem_limit: 900m
+
+  # Envía el job Beam al cluster Flink y queda esperando (streaming).
+  pipeline:
+    <<: *app
+    command: ["/app/.venv/bin/python", "-m", "alarmas_streaming.pipeline"]
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      beam-job-server:
+        condition: service_started
+    restart: on-failure
+
+  # Consume el tópico de resultados y hace upsert idempotente en SQLite.
+  materializer:
+    <<: *app
+    command: ["/app/.venv/bin/python", "-m", "alarmas_streaming.materializer"]
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Fuente: guion sintético reproducible (make demo lo ejecuta una vez).
+  producer:
+    <<: *app
+    profiles: ["demo"]
+    command: ["/app/.venv/bin/python", "-m", "alarmas_streaming.producer", "--speedup", "30"]
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+    restart: "no"
+
+  # Herramientas puntuales: verify, inspect, consola de tópicos.
+  tools:
+    <<: *app
+    profiles: ["tools"]
+    command: ["/app/.venv/bin/python", "-m", "alarmas_streaming.verify", "--report", "evidencia/verificacion.md"]
+    restart: "no"
+
+  smoke:
+    <<: *app
+    profiles: ["smoke"]
+    command: ["/app/.venv/bin/python", "scripts/smoke.py"]
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      beam-job-server:
+        condition: service_started
+    restart: "no"
+
+volumes:
+  kafka-data:
+  beam-artifacts:

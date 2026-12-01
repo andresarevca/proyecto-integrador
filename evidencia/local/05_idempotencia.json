@@ -1,0 +1,10 @@
+{
+  "mensajes_releidos": 454,
+  "filas_logicas_antes": 336,
+  "filas_logicas_tras_reentrega": 336,
+  "revisiones_reaplicadas": 336,
+  "panes_viejos_ignorados_en_orden_inverso": 118,
+  "estado_identico_tras_reentrega": true,
+  "estado_identico_en_orden_inverso": true
+}
+IDEMPOTENCIA OK

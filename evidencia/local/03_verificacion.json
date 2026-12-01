@@ -1,0 +1,17 @@
+{
+  "settled_expected": 294,
+  "rows_in_sink": 336,
+  "first_window": "2026-09-30T02:25:00Z",
+  "matched": 294,
+  "unexpected_rows": [],
+  "mismatches": 0,
+  "outcomes": {
+    "counted": 1540,
+    "upcasted_v1": 127,
+    "duplicate_dropped": 38,
+    "late_accepted": 12,
+    "dlq": 6,
+    "too_late_dropped": 1
+  }
+}
+VERIFICACIÓN OK
