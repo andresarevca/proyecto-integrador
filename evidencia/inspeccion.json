@@ -1,0 +1,38 @@
+{
+  "topics": {
+    "alarmas.senales.v1": {
+      "mensajes_por_particion": {
+        "0": 260,
+        "1": 349,
+        "2": 171,
+        "3": 273,
+        "4": 264,
+        "5": 268
+      },
+      "total": 1585
+    },
+    "alarmas.ventanas.v1": {
+      "mensajes_por_particion": {
+        "0": 546,
+        "1": 476,
+        "2": 630,
+        "3": 424,
+        "4": 397,
+        "5": 457
+      },
+      "total": 2930
+    },
+    "alarmas.senales.dlq.v1": {
+      "mensajes_por_particion": {
+        "0": 6
+      },
+      "total": 6
+    }
+  },
+  "groups": {
+    "beam-alarmas-v1": "sin offsets confirmados",
+    "materializador-sqlite-v1": {
+      "alarmas.ventanas.v1": 0
+    }
+  }
+}

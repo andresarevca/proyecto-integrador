@@ -46,6 +46,19 @@ def java_kafka_expansion_service():
     )
 
 
+class FlinkCheckpointOptions(PipelineOptions):
+    """Opción del FlinkRunner (Java) que el SDK Python no declara.
+
+    PortableRunner descarta las opciones no declaradas, así que sin esta clase
+    `--checkpointing_interval` nunca llega al job server. Con checkpoints, el
+    estado de ventanas, dedup y offsets de KafkaIO sobrevive a un reinicio.
+    """
+
+    @classmethod
+    def _add_argparse_args(cls, parser):
+        parser.add_argument("--checkpointing_interval", type=int, default=None)
+
+
 def pipeline_options(settings: Settings, *, job_name: str) -> PipelineOptions:
     return PipelineOptions(
         [
@@ -57,9 +70,11 @@ def pipeline_options(settings: Settings, *, job_name: str) -> PipelineOptions:
             f"--parallelism={settings.parallelism}",
             f"--job_name={job_name}",
             "--experiments=use_sdf_read",
-            # Los checkpoints de Flink (cada 30 s) se configuran en
-            # docker/flink/flink-conf.yaml: el estado de ventanas y dedup
-            # sobrevive a un reinicio del TaskManager.
+            # Checkpoints de Flink cada 30 s: el estado de ventanas y dedup
+            # sobrevive a un reinicio del TaskManager. El resto de la
+            # configuración (modo, timeout, pausa) está en
+            # docker/flink/flink-conf.yaml.
+            "--checkpointing_interval=30000",
         ]
     )
 
@@ -92,15 +107,17 @@ def build_pipeline(
             "bootstrap.servers": settings.kafka_bootstrap_servers,
             "group.id": group_id,
             "auto.offset.reset": "earliest",
-            # Los offsets se confirman al finalizar cada bundle; ante una falla
-            # se relee desde el último commit (at-least-once de entrada).
+            # Los offsets viven en el estado de Flink (checkpoints cada 30 s):
+            # ante una falla se relee desde el último checkpoint
+            # (at-least-once de entrada). No se usa commit_offset_in_finalize:
+            # agrega un paso @RequiresStableInput que en el runner portable de
+            # Flink rompe el job al completar cada checkpoint.
             "enable.auto.commit": "false",
         },
         topics=[settings.raw_topic],
         # El productor pone event_time como timestamp del registro: el
         # watermark de KafkaIO avanza por tiempo de evento, no de llegada.
         timestamp_policy=ReadFromKafka.create_time_policy,
-        commit_offset_in_finalize=True,
         expansion_service=expansion_service,
         **read_kwargs,
     )
@@ -110,6 +127,8 @@ def build_pipeline(
     (
         parsed.invalid
         | "Codificar DLQ" >> beam.Map(invalid_to_kafka_record).with_output_types(KV[bytes, bytes])
+        # Separa el escritor del stage de lectura de Kafka (que tiene timers).
+        | "Separar escritura DLQ" >> beam.Reshuffle()
         | "Escribir DLQ"
         >> WriteToKafka(
             producer_config=producer_config(settings),

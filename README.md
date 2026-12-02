@@ -34,7 +34,7 @@ Hace, en orden:
 1. Borra cualquier estado anterior (tópicos, tabla y manifiesto).
 2. Levanta Kafka (KRaft), crea los tópicos, levanta Flink, el job server de Beam, el job del pipeline y el materializador.
 3. Espera a que el job esté `RUNNING` en Flink.
-4. Envía el escenario: 36 paneles, 40 minutos de tiempo de evento acelerados ×30 (≈80 s), con duplicados, desorden, un evento tardío, uno demasiado tardío, 6 inválidos y paneles con esquema v1.
+4. Envía el escenario en tiempo real: 36 paneles, 40 minutos de tiempo de evento (≈40 min de reloj), con duplicados, desorden, un evento tardío, uno demasiado tardío, 6 inválidos y paneles con esquema v1.
 5. Espera a que se cierren las ventanas.
 6. Compara la tabla con el resultado esperado y escribe `evidencia/verificacion.md`. Si algo difiere, termina con error.
 
@@ -65,7 +65,7 @@ Mientras corre, podés mirar:
 
 ### Fuente de datos
 
-- **Sintética** (por defecto): `python -m alarmas_streaming.producer --seed 7 --speedup 30`. Misma semilla, mismos eventos, ids y anomalías.
+- **Sintética** (por defecto): `python -m alarmas_streaming.producer --seed 7 --speedup 1`. Misma semilla, mismos eventos, ids y anomalías. En Flink el watermark de KafkaIO avanza con el reloj, así que la verificación contra el oráculo solo vale a ×1; `REPLAY_SPEEDUP=30 make demo` sirve para un recorrido rápido sin verificación.
 - **Replay histórico**: `python -m alarmas_streaming.producer --from-file samples/escenario_demo.jsonl`. El archivo trae los tiempos anclados al 2026-01-01; el replay los traslada al presente conservando las distancias y el orden de llegada.
 - **Regenerar el archivo de ejemplo**: `make export-sample`.
 

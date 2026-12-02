@@ -119,7 +119,7 @@ El productor usa el particionador `murmur2_random`, el mismo que los clientes Ja
 
 ## 5. Duplicados, idempotencia y semántica de entrega
 
-**Deduplicación.** Después de ventanear, los eventos se agrupan por `event_id` en un `DoFn` con estado. El estado (un booleano "ya visto") vive por `(event_id, ventana)`. Un temporizador de tiempo de evento lo borra cuando el watermark pasa **fin de ventana + lateness**: desde ese momento Beam ya no acepta eventos para esa ventana, así que no se pierde garantía y el estado no crece sin límite. El horizonte de deduplicación es, entonces, desde la primera copia hasta fin + 2 min. Una copia posterior sería descartada igual por tardía. A diferencia de agrupar con `GroupByKey`, la primera copia pasa de inmediato y no espera al trigger.
+**Deduplicación.** Después de ventanear, los eventos se agrupan por `event_id` en un `DoFn` con estado. El estado (un booleano "ya visto") vive por `(event_id, ventana)`. El runner lo borra solo cuando la ventana expira (**fin de ventana + lateness**); no usamos un temporizador propio porque en el runner portable de Flink retiene el watermark y los tardíos dejan de detectarse. Desde ese momento Beam ya no acepta eventos para esa ventana, así que no se pierde garantía y el estado no crece sin límite. El horizonte de deduplicación es, entonces, desde la primera copia hasta fin + 2 min. Una copia posterior sería descartada igual por tardía. A diferencia de agrupar con `GroupByKey`, la primera copia pasa de inmediato y no espera al trigger.
 
 **Idempotencia del sink.** El materializador hace:
 
@@ -135,7 +135,7 @@ Reaplicar un mensaje deja la fila igual; un pane viejo que llega después de uno
 | Tramo | Garantía | Mecanismo |
 |---|---|---|
 | Panel → Kafka | at-least-once | el panel reintenta; el productor es idempotente (evita duplicados de red dentro de la sesión, no los de negocio) |
-| Kafka → Beam | at-least-once | offsets confirmados al finalizar el bundle; checkpoints de Flink |
+| Kafka → Beam | at-least-once | offsets de KafkaIO guardados en los checkpoints de Flink (cada 30 s); ante una falla se relee desde el último checkpoint |
 | Dentro de Beam | cada `event_id` cuenta una vez por ventana | deduplicación con estado + horizonte |
 | Beam → Kafka | at-least-once | `WriteToKafka` sin transacciones: un reintento puede repetir un pane |
 | Kafka → SQLite | at-least-once con resultado único | upsert por `aggregate_id` con guarda de `pane_index` |

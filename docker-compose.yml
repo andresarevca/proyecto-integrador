@@ -49,9 +49,13 @@ services:
     volumes:
       - kafka-data:/var/lib/kafka/data
     healthcheck:
-      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      # Sondeo TCP: el listener 9092 solo acepta conexiones cuando el broker
+      # ya está unfenced. Evita lanzar una JVM (kafka-topics.sh) por chequeo,
+      # que en máquinas cargadas tarda >5s y nunca pasa el timeout.
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/9092'"]
       interval: 5s
-      timeout: 5s
+      timeout: 10s
+      start_period: 20s
       retries: 30
     mem_limit: 1200m
 
@@ -77,8 +81,12 @@ services:
         jobmanager.rpc.address: jobmanager
         jobmanager.memory.process.size: 768m
         parallelism.default: ${BEAM_PARALLELISM:-2}
+        # El default (10 s) no alcanza cuando todo arranca a la vez en una
+        # máquina cargada: el actor system no se crea y el proceso sale.
+        pekko.startup-timeout: 60 s
     volumes:
       - beam-artifacts:/tmp/beam-artifact-staging
+    restart: on-failure
     mem_limit: 900m
 
   taskmanager:
@@ -100,8 +108,10 @@ services:
         taskmanager.memory.network.max: 64m
         parallelism.default: ${BEAM_PARALLELISM:-2}
         taskmanager.load-balance.mode: SLOTS
+        pekko.startup-timeout: 60 s
     volumes:
       - beam-artifacts:/tmp/beam-artifact-staging
+    restart: on-failure
     deploy:
       replicas: 2
     mem_limit: 2800m
@@ -147,7 +157,12 @@ services:
   producer:
     <<: *app
     profiles: ["demo"]
-    command: ["/app/.venv/bin/python", "-m", "alarmas_streaming.producer", "--speedup", "30"]
+    # Tiempo real (x1, ~40 min): en Flink el watermark de KafkaIO avanza con
+    # el reloj, no con el tiempo de evento. Con replay acelerado el tiempo de
+    # evento se adelanta al reloj y los "demasiado tardíos" dejan de serlo, así
+    # que la verificación contra el oráculo solo es válida a x1. Para un
+    # recorrido rápido sin verificación: REPLAY_SPEEDUP=30 make demo.
+    command: ["/app/.venv/bin/python", "-m", "alarmas_streaming.producer", "--speedup", "${REPLAY_SPEEDUP:-1}"]
     depends_on:
       kafka-init:
         condition: service_completed_successfully

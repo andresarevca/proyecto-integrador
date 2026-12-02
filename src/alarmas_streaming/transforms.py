@@ -16,8 +16,7 @@ from apache_beam import pvalue
 from apache_beam.coders import BooleanCoder
 from apache_beam.metrics import Metrics
 from apache_beam.transforms import trigger, window
-from apache_beam.transforms.timeutil import TimeDomain
-from apache_beam.transforms.userstate import ReadModifyWriteStateSpec, TimerSpec, on_timer
+from apache_beam.transforms.userstate import ReadModifyWriteStateSpec
 from apache_beam.transforms.window import TimestampedValue
 from apache_beam.utils.timestamp import Duration
 
@@ -96,17 +95,17 @@ def windowing(settings: Settings, *, early_firings: bool = True) -> beam.WindowI
 class DeduplicateByEventId(beam.DoFn):
     """Deja pasar la primera copia de cada event_id dentro de su ventana.
 
-    El estado vive por (event_id, ventana). Un temporizador de tiempo de evento
-    lo libera cuando el watermark pasa fin de ventana + allowed lateness: desde
-    ese momento Beam ya no acepta eventos para esa ventana, así que borrar el
-    estado no pierde garantías y el estado no crece sin límite.
+    El estado vive por (event_id, ventana) y el runner lo borra solo cuando la
+    ventana expira (fin + allowed lateness): desde ese momento Beam ya no
+    acepta eventos para esa ventana, así que no se pierde garantía y el estado
+    no crece sin límite. No usamos un temporizador propio: en el runner
+    portable de Flink retiene el watermark y los tardíos dejan de detectarse.
 
     Horizonte de deduplicación: desde la primera copia hasta fin de ventana +
     lateness. Una copia que llega después ya sería descartada por tardía.
     """
 
     SEEN = ReadModifyWriteStateSpec("seen", BooleanCoder())
-    EXPIRY = TimerSpec("expiry", TimeDomain.WATERMARK)
 
     def __init__(self, allowed_lateness_seconds: int) -> None:
         self.allowed_lateness_seconds = allowed_lateness_seconds
@@ -115,9 +114,7 @@ class DeduplicateByEventId(beam.DoFn):
     def process(
         self,
         element: tuple[str, dict[str, Any]],
-        window_param=beam.DoFn.WindowParam,
         seen=beam.DoFn.StateParam(SEEN),
-        expiry=beam.DoFn.TimerParam(EXPIRY),
     ):
         event_id, event = element
         if seen.read():
@@ -125,12 +122,7 @@ class DeduplicateByEventId(beam.DoFn):
             log.info("duplicado descartado: %s (%s)", event_id, event["key"])
             return
         seen.write(True)
-        expiry.set(window_param.max_timestamp() + Duration(seconds=self.allowed_lateness_seconds))
         yield event
-
-    @on_timer(EXPIRY)
-    def expire(self, seen=beam.DoFn.StateParam(SEEN)):
-        seen.clear()
 
 
 class SignalStatsFn(beam.CombineFn):
