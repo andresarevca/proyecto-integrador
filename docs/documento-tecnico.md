@@ -1,7 +1,8 @@
 # Pipeline de señales de alarma con Kafka y Apache Beam
 
 **Proyecto integrador · Streaming de datos y sus aplicaciones · Maestría en IA (FPUNA)**
-**Integrantes:** _[Integrante 1]_, _[Integrante 2]_, _[Integrante 3]_, _[Integrante 4]_
+
+**Integrantes:** Belén Fleitas, Elías Arévalo
 
 ---
 
@@ -28,7 +29,7 @@ Métricas publicadas por ventana: total de señales, alarmas, conteo por tipo de
 
 | # | Componente | Qué hace |
 |---|---|---|
-| 1 | **Receptora** (`producer.py`, `generator.py`) | Genera un guion reproducible (semilla fija) de 36 paneles durante 40 minutos de tiempo de evento y lo envía en tiempo real acelerado ×30 (≈80 s). También reproduce un JSONL histórico (`samples/escenario_demo.jsonl`) trasladando los tiempos al presente. Inyecta duplicados, desorden, tardíos, inválidos y paneles con esquema v1. |
+| 1 | **Receptora** (`producer.py`, `generator.py`) | Genera un guion reproducible (semilla fija) de 36 paneles durante 40 minutos de tiempo de evento y lo envía en tiempo real (≈40 min), porque en Flink el watermark de KafkaIO avanza con el reloj. También reproduce un JSONL histórico (`samples/escenario_demo.jsonl`) trasladando los tiempos al presente. Inyecta duplicados, desorden, tardíos, inválidos y paneles con esquema v1. |
 | 2 | **Kafka** `alarmas.senales.v1` | Tópico de entrada: 6 particiones, clave `panel_id`, timestamp del registro = `event_time`. |
 | 3 | **Beam sobre Flink** (`pipeline.py`, `transforms.py`) | Lee con KafkaIO, valida el contrato, asigna tiempo de evento, aplica ventanas fijas de 5 min, deduplica por `event_id`, agrega por panel y por zona con `CombinePerKey`, y escribe resultados y DLQ con KafkaIO. |
 | 4 | **Kafka** `alarmas.ventanas.v1` | Tópico de salida compactado; clave `aggregate_id`. |
@@ -183,7 +184,5 @@ Reaplicar un mensaje deja la fila igual; un pane viejo que llega después de uno
 
 | Integrante | Contribución principal |
 |---|---|
-| _[Nombre 1]_ | _[p. ej. contrato de eventos, productor y replay]_ |
-| _[Nombre 2]_ | _[p. ej. pipeline Beam: ventanas, deduplicación, agregación]_ |
-| _[Nombre 3]_ | _[p. ej. infraestructura Docker/Flink y materializador]_ |
-| _[Nombre 4]_ | _[p. ej. pruebas, verificación, documentación y video]_ |
+| Belén Fleitas | Contrato de eventos (v1/v2, DLQ), pipeline Beam (ventanas, tardíos, deduplicación y agregación), oráculo y verificación end-to-end |
+| Elías Arévalo | Productor sintético y replay, infraestructura Docker/Flink/Kafka, materializador SQLite idempotente, pruebas de idempotencia y documentación |

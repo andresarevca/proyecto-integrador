@@ -8,9 +8,8 @@ Una central de monitoreo recibe señales de paneles de alarma. El pipeline las l
 
 - Documento técnico: [`docs/documento-tecnico.md`](docs/documento-tecnico.md) (también en PDF)
 - Evidencia de ejecución: [`evidencia/`](evidencia/LEEME.md)
-- Guion del video de demostración: [`docs/guion-video.md`](docs/guion-video.md)
 
-**Integrantes:** _[Integrante 1]_, _[Integrante 2]_, _[Integrante 3]_, _[Integrante 4]_ — ver contribuciones al final.
+**Integrantes:** Belén Fleitas, Elías Arévalo — ver contribuciones al final.
 
 ---
 
@@ -100,7 +99,7 @@ tests/             pruebas (pytest)
 scripts/           demo.sh, smoke.py, local_demo.sh, replay_idempotency.py
 docker/flink/      imagen de Flink con los SDK de Beam y configuración
 samples/           escenario exportado para replay histórico
-docs/              documento técnico, diagrama y guion del video
+docs/              documento técnico y diagrama
 evidencia/         salidas de ejecución
 ```
 
@@ -122,7 +121,5 @@ La justificación completa está en el documento técnico.
 
 | Integrante | Contribución principal |
 |---|---|
-| _[Nombre 1]_ | _[completar]_ |
-| _[Nombre 2]_ | _[completar]_ |
-| _[Nombre 3]_ | _[completar]_ |
-| _[Nombre 4]_ | _[completar]_ |
+| Belén Fleitas | Contrato de eventos (v1/v2, DLQ), pipeline Beam (ventanas, tardíos, deduplicación y agregación), oráculo y verificación end-to-end |
+| Elías Arévalo | Productor sintético y replay, infraestructura Docker/Flink/Kafka, materializador SQLite idempotente, pruebas de idempotencia y documentación |
