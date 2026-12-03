@@ -33,7 +33,7 @@
   <rect x="20" y="112" width="170" height="150" rx="8" class="box"/>
   <text x="32" y="136" class="t">Receptora</text>
   <text x="32" y="156" class="s">productor sintético</text>
-  <text x="32" y="172" class="s">(semilla, x30) o replay</text>
+  <text x="32" y="172" class="s">(semilla, x1) o replay</text>
   <text x="32" y="188" class="s">de JSONL histórico</text>
   <text x="32" y="212" class="xs">inyecta duplicados,</text>
   <text x="32" y="227" class="xs">desorden, tardíos,</text>
@@ -43,7 +43,7 @@
   <circle cx="234" cy="96" r="11" fill="#333"/><text x="230" y="100" class="num">2</text>
   <rect x="220" y="112" width="190" height="150" rx="8" class="kafka"/>
   <text x="232" y="136" class="t">Kafka</text>
-  <text x="232" y="156" class="s" font-family="DejaVu Sans Mono">alarmas.senales.v1</text>
+  <text x="232" y="156" class="s" font-family="DejaVu Sans Mono, Consolas, monospace">alarmas.senales.v1</text>
   <text x="232" y="178" class="xs">6 particiones · clave panel_id</text>
   <text x="232" y="194" class="xs">timestamp = event_time</text>
   <text x="232" y="210" class="xs">(CreateTime) · retención 7 d</text>
@@ -71,7 +71,7 @@
 
   <rect x="456" y="292" width="412" height="44" rx="5" class="step"/>
   <text x="466" y="311" class="s" font-weight="bold">Deduplicar por event_id</text>
-  <text x="466" y="327" class="xs">estado por (event_id, ventana) · timer libera en fin + lateness</text>
+  <text x="466" y="327" class="xs">estado por (event_id, ventana) · el runner lo borra en fin + lateness</text>
 
   <rect x="456" y="350" width="200" height="44" rx="5" class="step"/>
   <text x="466" y="369" class="s" font-weight="bold">CombinePerKey panel</text>
@@ -94,7 +94,7 @@
 
   <!-- DLQ -->
   <rect x="920" y="168" width="200" height="60" rx="8" class="kafka" stroke="#b3261e"/>
-  <text x="932" y="190" class="s" font-family="DejaVu Sans Mono" fill="#b3261e">alarmas.senales.dlq.v1</text>
+  <text x="932" y="190" class="s" font-family="DejaVu Sans Mono, Consolas, monospace" fill="#b3261e">alarmas.senales.dlq.v1</text>
   <text x="932" y="208" class="xs">1 partición · 14 días · error + raw</text>
   <path d="M868,190 L916,196" class="dlq" marker-end="url(#r)"/>
 
@@ -102,7 +102,7 @@
   <circle cx="934" cy="264" r="11" fill="#333"/><text x="930" y="268" class="num">4</text>
   <rect x="920" y="280" width="200" height="110" rx="8" class="kafka"/>
   <text x="932" y="302" class="t">Kafka</text>
-  <text x="932" y="322" class="s" font-family="DejaVu Sans Mono">alarmas.ventanas.v1</text>
+  <text x="932" y="322" class="s" font-family="DejaVu Sans Mono, Consolas, monospace">alarmas.ventanas.v1</text>
   <text x="932" y="342" class="xs">6 particiones · compactado</text>
   <text x="932" y="358" class="xs">clave aggregate_id: converge</text>
   <text x="932" y="374" class="xs">a la última revisión</text>
